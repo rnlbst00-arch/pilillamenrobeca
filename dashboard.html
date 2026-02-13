@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MABEC Dashboard | MENRO Pililla</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #064e3b; --secondary: #10b981; --slate-50: #f8fafc; --slate-200: #e2e8f0; 
+            --slate-600: #475569; --slate-900: #0f172a; --border: #e2e8f0; --danger: #dc2626;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--slate-50); color: var(--slate-900); margin: 0; padding: 0; }
+        .nav-bar { background: var(--slate-900); padding: 12px 40px; display: flex; justify-content: flex-end; gap: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); position: sticky; top: 0; z-index: 1000; }
+        .nav-link { color: white; text-decoration: none; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; transition: 0.2s; cursor: pointer; }
+        .nav-link:hover, .nav-link.active { opacity: 1; }
+        .nav-link.active { border-bottom: 2px solid var(--secondary); }
+        .content-area { padding: 40px; max-width: 1400px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 30px; border-bottom: 2px solid var(--slate-900); padding-bottom: 20px; }
+        .header h1 { font-size: 1.5rem; margin: 0; font-weight: 800; color: var(--primary); text-transform: uppercase; }
+        .summary-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: white; border: 1px solid var(--border); padding: 20px; border-radius: 12px; }
+        .stat-label { font-size: 0.7rem; color: var(--slate-600); font-weight: 700; text-transform: uppercase; }
+        .stat-value { font-size: 1.2rem; font-weight: 800; color: var(--primary); margin-top: 5px; }
+        .chart-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 20px; height: 320px; margin-bottom: 30px; }
+        .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        input[type="text"] { padding: 10px 15px; border: 1px solid var(--border); border-radius: 8px; width: 300px; font-family: inherit; }
+        .table-container { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { background: var(--slate-50); padding: 15px 20px; font-size: 0.7rem; font-weight: 700; border-bottom: 1px solid var(--border); text-transform: uppercase; }
+        td { padding: 15px 20px; font-size: 0.85rem; border-bottom: 1px solid var(--border); }
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+        .bg-excellent { background: #dcfce7; color: #15803d; }
+        .bg-noncompliant { background: #fee2e2; color: #991b1b; }
+        .btn { padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; border: none; font-size: 0.75rem; }
+        .btn-excel { background: var(--secondary); color: white; }
+        .btn-delete { color: var(--danger); background: none; font-weight: 700; cursor: pointer; border: none; }
+    </style>
+</head>
+<body>
+    <nav class="nav-bar">
+        <a href="index.html" class="nav-link">Entry Form</a>
+        <a href="#" class="nav-link active">Analytics Dashboard</a>
+        <a onclick="logout()" class="nav-link" style="color:#ef4444">Logout</a>
+    </nav>
+
+    <div class="content-area">
+        <header class="header">
+            <div><h1>MENRO Compliance Analytics</h1><p style="margin:5px 0 0; font-size:0.9rem; color:var(--slate-600)">Pililla, Rizal Management View</p></div>
+            <div style="display:flex; gap:10px;"><button class="btn btn-excel" onclick="exportToExcel()">Export Excel</button><button class="btn" style="background:var(--slate-900); color:white" onclick="window.print()">Print Report</button></div>
+        </header>
+
+        <div class="summary-stats">
+            <div class="stat-card"><div class="stat-label">Top Performer</div><div id="topBar" class="stat-value">---</div></div>
+            <div class="stat-card"><div class="stat-label">System Average</div><div id="sysAvg" class="stat-value">0%</div></div>
+            <div class="stat-card"><div class="stat-label">Total Records</div><div id="recCount" class="stat-value">0</div></div>
+        </div>
+
+        <div class="chart-card"><canvas id="trendChart"></canvas></div>
+        <div class="controls"><input type="text" id="searchInput" placeholder="Search Barangay..." onkeyup="handleFilter()"></div>
+
+        <div class="table-container">
+            <table id="assessmentsTable">
+                <thead><tr><th>Barangay</th><th>Month</th><th>Score</th><th>Rating</th><th>Prepared By</th><th>Actions</th></tr></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // --- SECURITY LAYER 1 ---
+        const MASTER_KEY = "PILILLA_MENRO_2026"; 
+        const ADMIN_DELETE_KEY = "ADMIN_DELETE_99";
+
+        if (sessionStorage.getItem("mabec_auth") !== "true") {
+            let attempt = prompt("Enter Master Key:");
+            if (attempt === MASTER_KEY) { sessionStorage.setItem("mabec_auth", "true"); }
+            else { window.location.href = "index.html"; }
+        }
+
+        function logout() { sessionStorage.removeItem("mabec_auth"); window.location.href = "index.html"; }
+
+        const SUPABASE_URL = 'https://zimjveryrwnvcoxuybzm.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppbWp2ZXJ5cndudmNveHV5YnptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA3OTIzMTUsImV4cCI6MjA4NjM2ODMxNX0.EagmZA2BPmOLbpayrpmXWEpCt-muwVFVrKQYXyUl4I4';
+        const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        let allRecords = [];
+        let chartInstance = null;
+
+        async function fetchData() {
+            const { data, error } = await client.from('assessments').select('*').order('assessment_month', { ascending: true });
+            if (error) return;
+            allRecords = data;
+            if(data.length > 0) {
+                const avg = data.reduce((s, r) => s + r.final_score, 0) / data.length;
+                const top = [...data].sort((a,b) => b.final_score - a.final_score)[0];
+                document.getElementById('sysAvg').innerText = avg.toFixed(1) + "%";
+                document.getElementById('topBar').innerText = top.barangay_name;
+                document.getElementById('recCount').innerText = data.length;
+            }
+            handleFilter();
+        }
+
+        function handleFilter() {
+            const query = document.getElementById('searchInput').value.toUpperCase();
+            const filtered = allRecords.filter(r => r.barangay_name.toUpperCase().includes(query));
+            renderTable(filtered);
+            updateChart(filtered);
+        }
+
+        function renderTable(records) {
+            const tbody = document.getElementById('tableBody'); tbody.innerHTML = '';
+            [...records].reverse().forEach(row => {
+                const tr = document.createElement('tr');
+                let bCls = row.rating.includes('EXCELLENT') ? 'bg-excellent' : (row.rating.includes('NON') ? 'bg-noncompliant' : '');
+                tr.innerHTML = `<td style="font-weight:700">${row.barangay_name}</td><td>${row.assessment_month}</td><td style="font-weight:800; color:var(--primary)">${row.final_score.toFixed(2)}%</td><td><span class="badge ${bCls}">${row.rating}</span></td><td>${row.prepared_by}</td><td><button class="btn-delete" onclick="deleteRec('${row.id}')">Delete</button></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateChart(records) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            const months = [...new Set(records.map(r => r.assessment_month))];
+            const dataset = months.map(m => {
+                const matches = records.filter(r => r.assessment_month === m);
+                return (matches.reduce((s, r) => s + r.final_score, 0) / matches.length).toFixed(2);
+            });
+            if (chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, { type: 'line', data: { labels: months, datasets: [{ label: 'Avg Compliance %', data: dataset, borderColor: '#10b981', fill: true, backgroundColor: 'rgba(16,185,129,0.1)', tension: 0.3 }] }, options: { responsive: true, maintainAspectRatio: false } });
+        }
+
+        async function deleteRec(id) {
+            if(confirm("Permanently delete this record?")) {
+                let pass = prompt("Enter Admin Delete Key:");
+                if(pass === ADMIN_DELETE_KEY) { await client.from('assessments').delete().eq('id', id); fetchData(); }
+                else { alert("Incorrect Key."); }
+            }
+        }
+        function exportToExcel() { XLSX.writeFile(XLSX.utils.table_to_book(document.getElementById("assessmentsTable")), "MENRO_Data.xlsx"); }
+        window.onload = fetchData;
+    </script>
+</body>
+</html>

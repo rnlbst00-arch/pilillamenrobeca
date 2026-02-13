@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MABEC Professional | MENRO Pililla</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #064e3b; --secondary: #10b981; --slate-50: #f8fafc; --slate-200: #e2e8f0; 
+            --slate-600: #475569; --slate-900: #0f172a; --border: #e2e8f0;
+            --excellent: #15803d; --good: #16a34a; --satisfactory: #ca8a04; --improvement: #ea580c; --noncompliant: #dc2626;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--slate-50); color: var(--slate-900); margin: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+        
+        /* Navigation Bar */
+        .nav-bar { background: var(--slate-900); padding: 12px 40px; display: flex; justify-content: flex-end; gap: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }
+        .nav-link { color: white; text-decoration: none; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; transition: 0.2s; cursor: pointer; }
+        .nav-link:hover, .nav-link.active { opacity: 1; }
+        .nav-link.active { border-bottom: 2px solid var(--secondary); }
+
+        .main-wrapper { display: flex; flex: 1; overflow: hidden; }
+        .entry-side { flex: 1; height: 100%; overflow-y: auto; padding: 40px; box-sizing: border-box; scroll-behavior: smooth; }
+        .score-side { width: 420px; height: 100%; background: white; border-left: 1px solid var(--border); padding: 40px 30px; box-sizing: border-box; display: flex; flex-direction: column; position: relative; }
+        
+        .official-header { text-align: left; margin-bottom: 40px; border-bottom: 2px solid var(--slate-900); padding-bottom: 20px; }
+        .official-header h1 { font-size: 1rem; margin: 0; letter-spacing: 0.05em; font-weight: 700; }
+        .official-header h2 { font-size: 0.8rem; margin: 4px 0; color: var(--slate-600); font-weight: 500; }
+        .doc-title { font-size: 1.4rem; margin-top: 12px; color: var(--primary); font-weight: 800; text-transform: uppercase; }
+
+        .section-card { margin-bottom: 60px; }
+        .section-title { font-size: 0.95rem; font-weight: 800; border-bottom: 1px solid var(--slate-900); padding-bottom: 8px; margin-bottom: 24px; text-transform: uppercase; display: flex; justify-content: space-between; }
+        .indicator-row { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid var(--slate-200); }
+        .indicator-label { font-size: 0.85rem; font-weight: 600; margin-bottom: 12px; display: block; line-height: 1.5; }
+        
+        select, input, textarea { width: 100%; padding: 10px; border: 1px solid var(--slate-200); border-radius: 6px; font-size: 0.85rem; background: #fff; box-sizing: border-box; }
+        textarea { margin-top: 10px; resize: vertical; background: var(--slate-50); }
+
+        .score-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.82rem; }
+        .score-label { color: var(--slate-600); font-weight: 500; }
+        .score-pct { font-weight: 700; color: var(--primary); }
+
+        .total-display { margin-top: auto; padding: 25px; background: var(--slate-900); border-radius: 12px; color: white; text-align: center; transition: background 0.3s ease; }
+        .total-num { font-size: 2.8rem; font-weight: 800; color: var(--secondary); margin-bottom: 8px; }
+        .rating-box { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 8px 12px; border-radius: 6px; display: inline-block; background: rgba(255,255,255,0.1); margin-bottom: 20px;}
+
+        .btn-group { display: flex; gap: 10px; }
+        .btn-action { flex: 1; padding: 12px; border-radius: 6px; border: none; font-weight: 800; cursor: pointer; font-size: 0.75rem; text-transform: uppercase; transition: opacity 0.2s; }
+        .btn-save { background: var(--secondary); color: white; }
+        .btn-print { background: white; color: var(--slate-900); }
+
+        .adj-box { background: #fff; padding: 16px 20px; border-radius: 8px; margin-bottom: 15px; border: 1px solid var(--border); }
+        .adj-input { width: 65px !important; text-align: center; font-weight: 800; border: 1px solid var(--slate-900); }
+
+        @media print { 
+            .nav-bar, .score-side { display: none; } 
+            body { overflow: visible; display: block; height: auto; }
+            .main-wrapper { display: block; height: auto; }
+            .entry-side { overflow: visible; width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="nav-bar">
+        <a href="#" class="nav-link active">Entry Form</a>
+        <a href="dashboard.html" class="nav-link">Analytics Dashboard</a>
+        <a onclick="logout()" class="nav-link" style="color:#ef4444">Logout</a>
+    </nav>
+
+    <div class="main-wrapper">
+        <div class="entry-side">
+            <header class="official-header">
+                <h1>MUNICIPAL GOVERNMENT OF PILILLA, RIZAL</h1>
+                <h2>MUNICIPAL ENVIRONMENT AND NATURAL RESOURCES OFFICE</h2>
+                <div class="doc-title">Compliance Assessment</div>
+            </header>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 48px;">
+                <div>
+                    <label class="indicator-label">Select Barangay</label>
+                    <select id="barangaySelect" onchange="initUI()"><option value="">-- Choose Barangay --</option></select>
+                </div>
+                <div>
+                    <label class="indicator-label">Assessment Month</label>
+                    <input type="month" id="assessmentMonth" onchange="initUI()">
+                </div>
+            </div>
+
+            <div id="mainUI" class="hidden">
+                <div id="categoryContainer"></div>
+                <section class="section-card">
+                    <div class="section-title">Manual Adjustments (Merits/Demerits)</div>
+                    <div class="adj-box" style="margin-bottom: 20px; border-color: var(--primary);">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 700;">Residual Waste Weight (1 pt per 10kg)</span>
+                            <input type="number" id="residualInput" placeholder="kg" oninput="calculate()" style="width: 100px;">
+                        </div>
+                    </div>
+                    <div id="adjList"></div>
+                </section>
+                <div class="documentation-block">
+                    <div class="signature-grid">
+                        <div class="sig-input-group"><label>Prepared By:</label><input type="text" id="preparedBy" class="sig-line"></div>
+                        <div class="sig-input-group"><label>Date Prepared:</label><input type="date" id="datePrepared" class="sig-line"></div>
+                    </div>
+                    <div class="sig-input-group">
+                        <label>General Remarks:</label>
+                        <textarea id="generalRemarks" rows="4"></textarea>
+                    </div>
+                </div>
+                <div style="height: 120px;"></div>
+            </div>
+        </div>
+
+        <div class="score-side">
+            <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--slate-600); margin-bottom: 24px;">Scoring Monitor</div>
+            <div id="summaryRows"></div>
+            <div class="score-row" style="margin-top: 20px; border-top: 1px dashed var(--border); padding-top: 15px;">
+                <span class="score-label">Net Adjustments</span>
+                <span class="score-pct" id="sumAdj">0 pts</span>
+            </div>
+            <div class="total-display" id="totalDisplayBox">
+                <div class="total-num" id="finalPct">0.00%</div>
+                <div class="rating-box" id="finalRating">Pending Entry</div>
+                <div class="btn-group">
+                    <button id="saveBtn" onclick="saveAssessment()" class="btn-action btn-save">Save Data</button>
+                    <button onclick="window.print()" class="btn-action btn-print">Print PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SECURITY LAYER 1 ---
+        const MASTER_KEY = "PILILLA_MENRO_2026"; 
+        if (sessionStorage.getItem("mabec_auth") !== "true") {
+            let attempt = prompt("Enter Authorization Key:");
+            if (attempt === MASTER_KEY) { sessionStorage.setItem("mabec_auth", "true"); }
+            else { alert("Unauthorized."); location.reload(); }
+        }
+
+        function logout() { sessionStorage.removeItem("mabec_auth"); location.reload(); }
+
+        const SUPABASE_URL = 'https://zimjveryrwnvcoxuybzm.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppbWp2ZXJ5cndudmNveHV5YnptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA3OTIzMTUsImV4cCI6MjA4NjM2ODMxNX0.EagmZA2BPmOLbpayrpmXWEpCt-muwVFVrKQYXyUl4I4';
+        const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const standardOpts = `<option value="NA">-- N/A --</option><option value="5">5 - Correct & On-time</option><option value="4">4 - On-time w/ minor error</option><option value="3">3 - On-time w/ revision</option><option value="2">2 - Late w/ minor error</option><option value="1">1 - Late w/ revision</option><option value="0">0 - No report</option>`;
+        const CONFIG = [
+            { id: 1, title: "Submission Deadlines", weight: 10, items: ["1.1 Weekly Clean-up", "1.2 Monthly MRF Diversion", "1.3 Monthly MRF Generation", "1.4 Quarterly Manila Bay", "1.5 Quarterly MRF Monitoring"], opts: standardOpts },
+            { id: 2, title: "BESWMC Functionality", weight: 5, items: ["2.1 Monthly BESWMC Meetings", "2.2 Participation in Programs"], custom: {
+                "2.1 Monthly BESWMC Meetings": `<option value="NA">-- N/A --</option><option value="5">5 - With Quorum & Minutes</option><option value="4">4 - Monthly but NO Quorum</option><option value="3">3 - Late (Complete)</option><option value="2">2 - Late (Lacking Attachment)</option><option value="0">0 - No Meeting</option>`,
+                "2.2 Participation in Programs": `<option value="NA">-- N/A --</option><option value="5">5 - Participated to ALL activities</option><option value="3">3 - Participated in SOME activities</option><option value="0">0 - No participation</option>`
+            }},
+            { id: 3, title: "SK Initiative", weight: 5, items: ["3.1 Monthly SK Meetings", "3.2 Participation in Programs"], custom: {
+                "3.1 Monthly SK Meetings": `<option value="NA">-- N/A --</option><option value="5">5 - Met once with quorum</option><option value="3">3 - Met once WITHOUT quorum</option><option value="0">0 - No Meeting</option>`,
+                "3.2 Participation in Programs": `<option value="NA">-- N/A --</option><option value="5">5 - Participated to ALL activities</option><option value="0">0 - No participation</option>`
+            }},
+            { id: 4, title: "IEC Strategy", weight: 25, items: ["4.1 Conduct of IEC", "4.2 Consolidated Proof"], custom: {
+                "4.1 Conduct of IEC": `<option value="NA">-- N/A --</option><option value="5">5 - Utilized 4/5 methods</option><option value="4">4 - Utilized 3/5 methods</option><option value="3">3 - Utilized 2/5 methods</option><option value="2">2 - Utilized 1/5 methods</option><option value="0">0 - No methods used</option>`,
+                "4.2 Consolidated Proof": `<option value="NA">-- N/A --</option><option value="5">5 - Correct/On-time w/ complete attachments</option><option value="3">3 - On-time w/ minor error (complete)</option><option value="2">2 - Late (complete)</option><option value="1">1 - On-time (lack attachments)</option><option value="0">0 - No report</option>`
+            }},
+            { id: 5, title: "Waste Management", weight: 40, items: ["5.1 Operation of MRF", "5.2 Segregation at Source", "5.3 Palit Basura", "5.4 Mobile MRF"], custom: {
+                "5.1 Operation of MRF": `<option value="NA">-- N/A --</option><option value="5">5 - 4/5 MOVs met</option><option value="4">4 - 3/5 MOVs met</option><option value="3">3 - 2/5 MOVs met</option><option value="2">2 - 1/5 MOVs met</option><option value="0">0 - 0/5 MOVs met</option>`,
+                "5.2 Segregation at Source": `<option value="NA">-- N/A --</option><option value="5">5 - 90-100% HH</option><option value="4">4 - 80-89% HH</option><option value="3">3 - 60-79% HH</option><option value="2">2 - 50-60% HH</option><option value="1">1 - <50% HH</option>`,
+                "5.3 Palit Basura": `<option value="NA">-- N/A --</option><option value="5">5 - Conducted & Reported</option><option value="2">2 - Conducted w/out Report</option><option value="0">0 - No Activity</option>`,
+                "5.4 Mobile MRF": `<option value="NA">-- N/A --</option><option value="5">5 - Conducted & Reported</option><option value="2">2 - Conducted w/out Report</option><option value="0">0 - No Activity</option>`
+            }},
+            { id: 6, title: "Community Clean-up", weight: 10, items: ["6.1 Weekly Frequency", "6.2 Participant %", "6.3 BSKO/E %", "6.4 Reported Volume"], custom: {
+                "6.1 Weekly Frequency": `<option value="NA">-- N/A --</option><option value="5">5 - 3 to 4 activities/month</option><option value="2">2 - 1 to 2 activities/month</option><option value="0">0 - No clean-up</option>`,
+                "6.2 Participant %": `<option value="NA">-- N/A --</option><option value="5">5 - 80-100%</option><option value="4">4 - 60-79%</option><option value="3">3 - 40-59%</option><option value="2">2 - 20-39%</option><option value="1">1 - 10-19%</option><option value="0">0 - 0-9%</option>`,
+                "6.3 BSKO/E %": `<option value="NA">-- N/A --</option><option value="5">5 - 80-100%</option><option value="4">4 - 60-79%</option><option value="3">3 - 40-59%</option><option value="2">2 - 20-39%</option><option value="1">1 - 10-19%</option><option value="0">0 - 0-9%</option>`,
+                "6.4 Reported Volume": `<option value="NA">-- N/A --</option><option value="5">5 - All volume reported</option><option value="0">0 - No volume reported</option>`
+            }},
+            { id: 7, title: "Facility Maintenance", weight: 5, items: ["7.1 Brgy Hall", "7.2 Other Facility"], custom: {
+                "7.1 Brgy Hall": `<option value="NA">-- N/A --</option><option value="5">5 - 5/5 met</option><option value="4">4 - 4/5 met</option><option value="3">3 - 3/5 met</option><option value="2">2 - 2/5 met</option><option value="1">1 - 1/5 met</option><option value="0">0 - None met</option>`,
+                "7.2 Other Facility": `<option value="NA">-- N/A --</option><option value="5">5 - 5/5 met</option><option value="4">4 - 4/5 met</option><option value="3">3 - 3/5 met</option><option value="2">2 - 2/5 met</option><option value="1">1 - 1/5 met</option><option value="0">0 - None met</option>`
+            }}
+        ];
+
+        window.onload = async () => {
+            const { data } = await client.from('barangays').select('name').order('name');
+            if(data) {
+                const bSel = document.getElementById('barangaySelect');
+                data.forEach(b => { let o = document.createElement('option'); o.value = b.name; o.text = b.name; bSel.add(o); });
+            }
+            document.getElementById('datePrepared').valueAsDate = new Date();
+            const container = document.getElementById('categoryContainer');
+            const summary = document.getElementById('summaryRows');
+            CONFIG.forEach(cat => {
+                summary.innerHTML += `<div class="score-row"><span class="score-label">${cat.title}</span><span class="score-pct" id="sum${cat.id}">0%</span></div>`;
+                let html = `<section class="section-card"><div class="section-title">${cat.title} <span class="weight-text">Weight: ${cat.weight}%</span></div>`;
+                cat.items.forEach(item => {
+                    const dropdown = (cat.custom && cat.custom[item]) ? cat.custom[item] : cat.opts;
+                    html += `<div class="indicator-row"><span class="indicator-label">${item}</span><select class="score-input cat-${cat.id}" onchange="calculate()">${dropdown}</select><textarea placeholder="Remarks..." rows="1"></textarea></div>`;
+                });
+                container.innerHTML += html + `</section>`;
+            });
+
+            const adjCont = document.getElementById('adjList');
+            const merits = ["YES Tribic Usage (+1)", "PB/Kagawad Presence (+2)", "Kagawad Presence (+1)", "SK Chair Presence (+1)", "Eco-garden (+1)", "Env Ordinance (+1)", "Bio-waste Separate Collection (+1)", "Hapag Report (+2)"];
+            const demerits = ["Notice of Violation (-2)", "Formal NOV (-3)", "Resident Complaint (-5)", "Mixed Waste truck (-5)", "Tipping Fee Balance (-5)"];
+            
+            const createAdjRow = (label, val, isMerit) => {
+                const color = isMerit ? 'var(--secondary)' : '#ef4444';
+                return `<div class="adj-box" style="display: flex; flex-direction: column; gap: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span><b style="color:${color}">${isMerit?'MERIT':'DEMERIT'}:</b> ${label}</span>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span style="font-size: 0.7rem; font-weight: 700;">QTY:</span>
+                            <input type="number" class="adj-input" data-val="${val}" value="0" min="0" oninput="calculate()">
+                        </div>
+                    </div>
+                    <textarea class="adj-detail" placeholder="Enter specific details or dates..." rows="1"></textarea>
+                </div>`;
+            };
+
+            merits.forEach(m => adjCont.innerHTML += createAdjRow(m, m.includes('+2')?2:1, true));
+            demerits.forEach(d => adjCont.innerHTML += createAdjRow(d, d.includes('-5')?-5:d.includes('-3')?-3:-2, false));
+        };
+
+        function initUI() { if(document.getElementById('barangaySelect').value && document.getElementById('assessmentMonth').value) document.getElementById('mainUI').classList.remove('hidden'); }
+
+        function calculate() {
+            let grandTotal = 0;
+            CONFIG.forEach(cat => {
+                const inputs = document.querySelectorAll(`.cat-${cat.id}`);
+                let raw = 0, max = 0;
+                inputs.forEach(i => { if (i.value !== 'NA') { raw += parseInt(i.value); max += 5; } });
+                let weightScore = max > 0 ? (raw/max) * cat.weight : 0;
+                document.getElementById(`sum${cat.id}`).innerText = weightScore.toFixed(1) + "%";
+                grandTotal += weightScore;
+            });
+            let adj = 0;
+            document.querySelectorAll('.adj-input').forEach(input => { adj += (parseInt(input.value) || 0) * parseInt(input.getAttribute('data-val')); });
+            adj += Math.floor((parseFloat(document.getElementById('residualInput').value) || 0) / 10);
+            document.getElementById('sumAdj').innerText = (adj >= 0 ? "+" : "") + adj + " pts";
+            let final = Math.max(0, Math.min(100, grandTotal + adj));
+            document.getElementById('finalPct').innerText = final.toFixed(2) + "%";
+            let rating = (final >= 96) ? "EXCELLENT COMPLIANCE" : (final >= 90) ? "GOOD COMPLIANCE" : (final >= 80) ? "SATISFACTORY" : (final >= 61) ? "NEED IMPROVEMENT" : "NON-COMPLIANT";
+            document.getElementById('finalRating').innerText = rating;
+            document.getElementById('totalDisplayBox').style.backgroundColor = (final >= 90) ? "var(--excellent)" : (final >= 80) ? "var(--satisfactory)" : (final >= 61) ? "var(--improvement)" : "var(--noncompliant)";
+        }
+
+        async function saveAssessment() {
+            const btn = document.getElementById('saveBtn');
+            const originalText = btn.innerText;
+            const barangay = document.getElementById('barangaySelect').value;
+            const month = document.getElementById('assessmentMonth').value;
+            if (!barangay || !month) return alert("Select Barangay and Month");
+            btn.innerText = "SAVING..."; btn.disabled = true;
+
+            const scores = {};
+            CONFIG.forEach(cat => { document.querySelectorAll(`.cat-${cat.id}`).forEach((sel, idx) => { scores[`${cat.title}_item_${idx}`] = { score: sel.value, remark: sel.nextElementSibling.value }; }); });
+            const adjData = [];
+            document.querySelectorAll('.adj-box').forEach(box => {
+                const qtyInput = box.querySelector('.adj-input');
+                if (qtyInput && parseInt(qtyInput.value) > 0) {
+                    adjData.push({ label: box.querySelector('span').innerText, qty: qtyInput.value, details: box.querySelector('.adj-detail')?.value || "" });
+                }
+            });
+
+            const payload = { barangay_name: barangay, assessment_month: month, final_score: parseFloat(document.getElementById('finalPct').innerText), rating: document.getElementById('finalRating').innerText, prepared_by: document.getElementById('preparedBy').value, date_prepared: document.getElementById('datePrepared').value, general_remarks: document.getElementById('generalRemarks').value, raw_data: { scores, adjustments: adjData } };
+            const { error } = await client.from('assessments').insert([payload]);
+            if (error) { alert("Error: " + error.message); btn.innerText = "RETRY"; }
+            else { alert("Assessment saved!"); btn.innerText = "SAVED ✓"; window.onbeforeunload = null; }
+            btn.disabled = false;
+            setTimeout(() => { if(btn.innerText === "SAVED ✓") btn.innerText = originalText; }, 3000);
+        }
+    </script>
+</body>
+</html>
